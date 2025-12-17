@@ -2,68 +2,63 @@ package com.ms.cart.auth;
 
 import com.ms.cart.exception.ResourceNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
-import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
+/**
+ * Serviço para obter informações do usuário atual.
+ * As informações são extraídas dos headers HTTP que são injetados pelo API Gateway
+ * após validação do JWT no serviço de autenticação.
+ * 
+ * Headers esperados:
+ * - X-User-Id: ID do usuário
+ * - X-User-Email: Email do usuário
+ * - X-User-Role: Role do usuário (USER, ADMIN)
+ * - X-Is-Admin: Se o usuário é admin (true/false)
+ */
 @Service
-@RequiredArgsConstructor
 public class CurrentUserService {
 
-    private final JwtService jwtService;
+    private HttpServletRequest getRequest() {
+        ServletRequestAttributes attributes = 
+            (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+        if (attributes == null) {
+            throw new ResourceNotFoundException("Authentication", "field", "No request context available");
+        }
+        return attributes.getRequest();
+    }
 
     public String getCurrentUserEmail() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        
-        if (authentication == null || !authentication.isAuthenticated()) {
-            throw new ResourceNotFoundException("Authentication", "field", "User not authenticated");
+        String email = getRequest().getHeader("X-User-Email");
+        if (email == null || email.isBlank()) {
+            throw new ResourceNotFoundException("Authentication", "field", "User email not found in request");
         }
-        
-        Object principal = authentication.getPrincipal();
-        if (principal instanceof String) {
-            return (String) principal;
-        }
-        
-        throw new ResourceNotFoundException("Authentication", "field", "Unable to extract user email from authentication");
+        return email;
     }
 
     public Long getCurrentUserId() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        
-        if (authentication == null || !authentication.isAuthenticated()) {
-            throw new ResourceNotFoundException("Authentication", "field", "User not authenticated");
+        String userId = getRequest().getHeader("X-User-Id");
+        if (userId == null || userId.isBlank()) {
+            throw new ResourceNotFoundException("Authentication", "field", "User ID not found in request");
         }
-
-        ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
-        if (attributes != null) {
-            HttpServletRequest request = attributes.getRequest();
-            String authHeader = request.getHeader("Authorization");
-
-            if (authHeader != null && authHeader.startsWith("Bearer ")) {
-                try {
-                    String jwt = authHeader.substring(7);
-                    return jwtService.extractUserId(jwt);
-                } catch (Exception e) {
-                    throw new ResourceNotFoundException("Authentication", "field", "Unable to extract user ID from token");
-                }
-            }
+        try {
+            return Long.parseLong(userId);
+        } catch (NumberFormatException e) {
+            throw new ResourceNotFoundException("Authentication", "field", "Invalid user ID format");
         }
+    }
 
-        throw new ResourceNotFoundException("Authentication", "field", "No authorization header found");
+    public String getCurrentUserRole() {
+        String role = getRequest().getHeader("X-User-Role");
+        if (role == null || role.isBlank()) {
+            throw new ResourceNotFoundException("Authentication", "field", "User role not found in request");
+        }
+        return role;
     }
 
     public boolean isAdmin() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        
-        if (authentication == null || !authentication.isAuthenticated()) {
-            return false;
-        }
-        
-        return authentication.getAuthorities().stream()
-                .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
+        String isAdmin = getRequest().getHeader("X-Is-Admin");
+        return "true".equalsIgnoreCase(isAdmin);
     }
 }
-

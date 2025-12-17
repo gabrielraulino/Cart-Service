@@ -1,6 +1,7 @@
 package com.ms.cart.controller;
 
 import com.ms.cart.service.CartService;
+import com.ms.cart.auth.CurrentUserService;
 import com.ms.cart.dto.AddCartItemDTO;
 import com.ms.cart.dto.CartDTO;
 import com.ms.cart.enums.PaymentMethod;
@@ -21,7 +22,7 @@ import java.util.List;
 @Tag(name = "Carts", description = "Shopping cart management endpoints")
 public class CartController {
     private final CartService service;
-    private final com.ms.cart.auth.CurrentUserService currentUserService;
+    private final CurrentUserService currentUserService;
 
     @PutMapping
     @Operation(summary = "Add or update item in cart")
